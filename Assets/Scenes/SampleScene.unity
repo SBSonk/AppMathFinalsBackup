@@ -1369,7 +1369,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameplayManager
   startingLives: 3
-  timeLimit: 30
+  timeLimit: 60
   livesText: {fileID: 1978242446}
   timerText: {fileID: 1345463727}
   winScreen: {fileID: 514040661}

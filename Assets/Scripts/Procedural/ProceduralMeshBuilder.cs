@@ -7,14 +7,12 @@ namespace Procedural
     {
         public static Mesh BuildBox(Vector3 size)
         {
-            Mesh mesh = new Mesh();
+            Mesh mesh = new Mesh { name = "ProceduralBox" };
             float x = size.x * 0.5f;
             float y = size.y * 0.5f;
             float z = size.z * 0.5f;
 
-            // 24 vertices mapped strictly clockwise (Bottom-Left, Top-Left, Top-Right, Bottom-Right) 
-            // from the perspective of looking directly at each face.
-            Vector3[] vertices = new Vector3[24]
+            Vector3[] vertices =
             {
                 // Front (Z+)
                 new Vector3(+x, -y, +z), new Vector3(+x, +y, +z), new Vector3(-x, +y, +z), new Vector3(-x, -y, +z),
@@ -38,7 +36,6 @@ namespace Procedural
                 int v = i * 4;
                 int t = i * 6;
 
-                // Clockwise winding order: BL -> TL -> TR, BL -> TR -> BR
                 triangles[t + 0] = v + 0;
                 triangles[t + 1] = v + 1;
                 triangles[t + 2] = v + 2;
@@ -46,7 +43,6 @@ namespace Procedural
                 triangles[t + 4] = v + 2;
                 triangles[t + 5] = v + 3;
 
-                // Standard UV mapping for each face
                 uvs[v + 0] = new Vector2(0, 0);
                 uvs[v + 1] = new Vector2(0, 1);
                 uvs[v + 2] = new Vector2(1, 1);
@@ -56,45 +52,44 @@ namespace Procedural
             mesh.vertices = vertices;
             mesh.triangles = triangles;
             mesh.uv = uvs;
-            mesh.RecalculateNormals(); 
+            mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             return mesh;
         }
 
         public static Mesh BuildPyramid(Vector3 size)
         {
-            Mesh mesh = new Mesh();
+            Mesh mesh = new Mesh { name = "ProceduralPyramid" };
             float x = size.x * 0.5f;
             float y = size.y * 0.5f;
             float z = size.z * 0.5f;
 
             Vector3 tip = new Vector3(0, y, 0);
-            
-            // Mapped clockwise: Top, Bottom-Right, Bottom-Left
-            Vector3[] vertices = new Vector3[16]
+
+            Vector3[] vertices =
             {
                 // Front (Z+)
-                tip, new Vector3(-x, -y, +z), new Vector3(+x, -y, +z), 
+                tip, new Vector3(-x, -y, +z), new Vector3(+x, -y, +z),
                 // Back (Z-)
-                tip, new Vector3(+x, -y, -z), new Vector3(-x, -y, -z), 
+                tip, new Vector3(+x, -y, -z), new Vector3(-x, -y, -z),
                 // Left (X-)
-                tip, new Vector3(-x, -y, -z), new Vector3(-x, -y, +z), 
+                tip, new Vector3(-x, -y, -z), new Vector3(-x, -y, +z),
                 // Right (X+)
-                tip, new Vector3(+x, -y, +z), new Vector3(+x, -y, -z), 
-                // Bottom (Y-) - Quad: BL, TL, TR, BR
-                new Vector3(-x, -y, +z), new Vector3(-x, -y, -z), new Vector3(+x, -y, -z), new Vector3(+x, -y, +z) 
+                tip, new Vector3(+x, -y, +z), new Vector3(+x, -y, -z),
+                // Bottom (Y-)
+                new Vector3(-x, -y, +z), new Vector3(-x, -y, -z), new Vector3(+x, -y, -z), new Vector3(+x, -y, +z)
             };
 
-            int[] triangles = new int[18]
+            int[] triangles =
             {
-                0, 1, 2,       // Front
-                3, 4, 5,       // Back
-                6, 7, 8,       // Left
-                9, 10, 11,     // Right
-                12, 13, 14, 12, 14, 15 // Bottom
+                0, 1, 2,
+                3, 4, 5,
+                6, 7, 8,
+                9, 10, 11,
+                12, 13, 14, 12, 14, 15
             };
 
-            Vector2[] uvs = new Vector2[16]
+            Vector2[] uvs =
             {
                 new Vector2(0.5f, 1), new Vector2(1, 0), new Vector2(0, 0),
                 new Vector2(0.5f, 1), new Vector2(1, 0), new Vector2(0, 0),
@@ -116,10 +111,10 @@ namespace Procedural
             segments = Mathf.Max(3, segments);
             rings = Mathf.Max(2, rings);
 
-            Mesh mesh = new Mesh();
-            List<Vector3> vertices = new List<Vector3>();
-            List<Vector2> uvs = new List<Vector2>();
-            List<int> triangles = new List<int>();
+            Mesh mesh = new Mesh { name = "ProceduralSphere" };
+            var vertices = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var triangles = new List<int>();
 
             vertices.Add(new Vector3(0f, radius, 0f));
             uvs.Add(new Vector2(0.5f, 1f));
@@ -134,7 +129,7 @@ namespace Procedural
                 for (int s = 0; s < segments; s++)
                 {
                     float u = (float)s / segments;
-                    float theta = Mathf.PI * 2f * u; 
+                    float theta = Mathf.PI * 2f * u;
 
                     vertices.Add(new Vector3(
                         sinPhi * Mathf.Cos(theta) * radius,
@@ -149,10 +144,9 @@ namespace Procedural
             vertices.Add(new Vector3(0f, -radius, 0f));
             uvs.Add(new Vector2(0.5f, 0f));
 
-            // Fixed Clockwise Winding Order for top cap
             for (int s = 0; s < segments; s++)
             {
-                triangles.Add(0); 
+                triangles.Add(0);
                 triangles.Add(1 + s);
                 triangles.Add(1 + (s + 1) % segments);
             }
@@ -169,13 +163,11 @@ namespace Procedural
                     int v2 = ring1 + (s + 1) % segments;
                     int v3 = ring1 + s;
 
-                    // Fixed Clockwise quads for the body
                     triangles.Add(v0); triangles.Add(v3); triangles.Add(v2);
                     triangles.Add(v0); triangles.Add(v2); triangles.Add(v1);
                 }
             }
 
-            // Fixed Clockwise Winding Order for bottom cap
             int lastRingStart = bottomIndex - segments;
             for (int s = 0; s < segments; s++)
             {
@@ -188,11 +180,11 @@ namespace Procedural
             mesh.SetUVs(0, uvs);
             mesh.SetTriangles(triangles, 0);
 
-            // Calculate mathematically perfect normals for smooth spheres
             Vector3[] normals = new Vector3[vertices.Count];
-            for (int i = 0; i < vertices.Count; i++) normals[i] = vertices[i].normalized;
+            for (int i = 0; i < vertices.Count; i++)
+                normals[i] = vertices[i].normalized;
+
             mesh.normals = normals;
-            
             mesh.RecalculateBounds();
             return mesh;
         }

@@ -15,7 +15,7 @@ namespace Core
             {
                 if (_instance == null)
                 {
-                    GameObject go = new GameObject("CollisionManager");
+                    var go = new GameObject("CollisionManager");
                     _instance = go.AddComponent<CollisionManager>();
                     DontDestroyOnLoad(go);
                 }
@@ -25,10 +25,11 @@ namespace Core
 
         private readonly Dictionary<int, CustomCollider> _collidersById = new Dictionary<int, CustomCollider>();
         private readonly List<CustomCollider> _allColliders = new List<CustomCollider>();
+        private readonly List<CustomCollider> _sharedQueryBuffer = new List<CustomCollider>();
         private List<CustomCollider>[] _layerGroups;
-        private int _nextID = 0;
+        private int _nextID;
 
-        void Awake()
+        private void Awake()
         {
             if (_instance != null && _instance != this)
             {
@@ -57,9 +58,7 @@ namespace Core
             EnsureLayerGroupsInitialized();
 
             if (collider.ID != -1 && _collidersById.ContainsKey(collider.ID))
-            {
                 return collider.ID;
-            }
 
             int id = _nextID++;
             collider.ID = id;
@@ -78,9 +77,7 @@ namespace Core
         public void UnregisterCollider(int id)
         {
             if (_collidersById.TryGetValue(id, out CustomCollider collider))
-            {
                 UnregisterCollider(collider);
-            }
         }
 
         public void UnregisterCollider(CustomCollider collider)
@@ -93,41 +90,29 @@ namespace Core
 
             int layerIndex = (int)collider.layer;
             if (layerIndex >= 0 && layerIndex < _layerGroups.Length)
-            {
                 _layerGroups[layerIndex].Remove(collider);
-            }
 
             collider.HandleUnregistered();
             collider.ID = -1;
         }
 
-        public bool TryGetCollider(int id, out CustomCollider collider)
-        {
-            return _collidersById.TryGetValue(id, out collider);
-        }
+        public bool TryGetCollider(int id, out CustomCollider collider) =>
+            _collidersById.TryGetValue(id, out collider);
 
         public void UpdateCollider(int id, Vector3 position, Vector3 size)
         {
             if (_collidersById.TryGetValue(id, out CustomCollider collider))
-            {
                 collider.UpdateBounds(position, size);
-            }
         }
 
         public void UpdateMatrix(int id, Matrix4x4 matrix)
         {
             if (_collidersById.TryGetValue(id, out CustomCollider collider))
-            {
                 collider.Matrix = matrix;
-            }
         }
 
-        public Matrix4x4 GetMatrix(int id)
-        {
-            return _collidersById.TryGetValue(id, out CustomCollider collider)
-                ? collider.Matrix
-                : Matrix4x4.identity;
-        }
+        public Matrix4x4 GetMatrix(int id) =>
+            _collidersById.TryGetValue(id, out CustomCollider collider) ? collider.Matrix : Matrix4x4.identity;
 
         public void PerformCollisionChecks()
         {
@@ -135,9 +120,7 @@ namespace Core
 
             int count = _allColliders.Count;
             for (int i = 0; i < count; i++)
-            {
                 _allColliders[i]?.BeginCollisionFrame();
-            }
 
             for (int i = 0; i < count; i++)
             {
@@ -166,24 +149,34 @@ namespace Core
             {
                 CustomCollider col = _allColliders[i];
                 if (col != null && col.Enabled)
-                {
                     col.EndCollisionFrame();
-                }
             }
         }
 
+        /// <summary>
+        /// Zero-allocation boolean collision check.
+        /// </summary>
+        public bool CheckCollision(int id, Vector3 proposedBasePosition, CollisionLayerMask mask = CollisionLayerMask.All)
+        {
+            return CheckCollision(id, proposedBasePosition, _sharedQueryBuffer, mask);
+        }
+
+        /// <summary>
+        /// Populates the caller-supplied list to avoid per-frame GC allocations.
+        /// </summary>
         public bool CheckCollision(
             int id,
             Vector3 proposedBasePosition,
-            out List<CustomCollider> collidingColliders,
+            List<CustomCollider> results,
             CollisionLayerMask mask = CollisionLayerMask.All)
         {
-            collidingColliders = new List<CustomCollider>();
+            results?.Clear();
             if (!_collidersById.TryGetValue(id, out CustomCollider current))
                 return false;
 
             Vector3 testCenter = proposedBasePosition + current.offset;
             EnsureLayerGroupsInitialized();
+            bool hitAny = false;
 
             for (int layerIndex = 0; layerIndex < _layerGroups.Length; layerIndex++)
             {
@@ -195,14 +188,15 @@ namespace Core
                     CustomCollider other = group[i];
                     if (other == null || !other.Enabled || other.ID == id) continue;
 
-                    if (OverlapsShape(current, testCenter, other))
+                    if (CustomCollider.CheckOverlapAtPosition(current, testCenter, other))
                     {
-                        collidingColliders.Add(other);
+                        hitAny = true;
+                        results?.Add(other);
                     }
                 }
             }
 
-            return collidingColliders.Count > 0;
+            return hitAny;
         }
 
         public bool OverlapBox(Vector3 center, Vector3 halfSize, CollisionLayerMask mask, List<CustomCollider> results = null)
@@ -234,23 +228,6 @@ namespace Core
             }
 
             return found;
-        }
-
-        private static bool OverlapsShape(CustomCollider source, Vector3 sourceCenter, CustomCollider target)
-        {
-            bool srcSphere = source.colliderType == ColliderType.Sphere;
-            bool tgtSphere = target.colliderType == ColliderType.Sphere;
-
-            if (srcSphere && tgtSphere)
-                return CollisionHelper.SphereToSphere(sourceCenter, source.radius, target.Position, target.radius);
-
-            if (!srcSphere && !tgtSphere)
-                return CollisionHelper.BoxToBox(sourceCenter, source.HalfSize, target.Position, target.HalfSize);
-
-            if (!srcSphere && tgtSphere)
-                return CollisionHelper.BoxToSphere(sourceCenter, source.HalfSize, target.Position, target.radius);
-
-            return CollisionHelper.BoxToSphere(target.Position, target.HalfSize, sourceCenter, source.radius);
         }
     }
 }

@@ -102,10 +102,7 @@ namespace Core
             size = newSize;
         }
 
-        internal void BeginCollisionFrame()
-        {
-            _currentFrameCollisions.Clear();
-        }
+        internal void BeginCollisionFrame() => _currentFrameCollisions.Clear();
 
         internal void ProcessOverlap(CustomCollider other)
         {
@@ -122,9 +119,7 @@ namespace Core
             foreach (var other in _currentFrameCollisions)
             {
                 if (other != null && other.Enabled)
-                {
                     CollisionStay?.Invoke(other);
-                }
             }
 
             if (_activeCollisions.Count > 0)
@@ -133,9 +128,7 @@ namespace Core
                 foreach (var other in _activeCollisions)
                 {
                     if (other == null || !other.Enabled || !_currentFrameCollisions.Contains(other))
-                    {
                         _exitBuffer.Add(other);
-                    }
                 }
 
                 for (int i = 0; i < _exitBuffer.Count; i++)
@@ -143,9 +136,7 @@ namespace Core
                     var other = _exitBuffer[i];
                     _activeCollisions.Remove(other);
                     if (other != null)
-                    {
                         CollisionExit?.Invoke(other);
-                    }
                 }
             }
         }
@@ -162,9 +153,7 @@ namespace Core
                 {
                     var other = _exitBuffer[i];
                     if (other != null)
-                    {
                         CollisionExit?.Invoke(other);
-                    }
                 }
             }
             _currentFrameCollisions.Clear();
@@ -174,20 +163,26 @@ namespace Core
         public static bool CheckOverlap(CustomCollider a, CustomCollider b)
         {
             if (a == null || b == null) return false;
+            return CheckOverlapAtPosition(a, a.Position, b);
+        }
 
-            bool aIsSphere = a.colliderType == ColliderType.Sphere;
-            bool bIsSphere = b.colliderType == ColliderType.Sphere;
+        public static bool CheckOverlapAtPosition(CustomCollider source, Vector3 sourceCenter, CustomCollider target)
+        {
+            if (source == null || target == null) return false;
 
-            if (aIsSphere && bIsSphere)
-                return CollisionHelper.SphereToSphere(a.Position, a.radius, b.Position, b.radius);
+            bool srcSphere = source.colliderType == ColliderType.Sphere;
+            bool tgtSphere = target.colliderType == ColliderType.Sphere;
 
-            if (!aIsSphere && !bIsSphere)
-                return CollisionHelper.BoxToBox(a.Position, a.HalfSize, b.Position, b.HalfSize);
+            if (srcSphere && tgtSphere)
+                return CollisionHelper.SphereToSphere(sourceCenter, source.radius, target.Position, target.radius);
 
-            if (!aIsSphere && bIsSphere)
-                return CollisionHelper.BoxToSphere(a.Position, a.HalfSize, b.Position, b.radius);
+            if (!srcSphere && !tgtSphere)
+                return CollisionHelper.BoxToBox(sourceCenter, source.HalfSize, target.Position, target.HalfSize);
 
-            return CollisionHelper.BoxToSphere(b.Position, b.HalfSize, a.Position, a.radius);
+            if (!srcSphere && tgtSphere)
+                return CollisionHelper.BoxToSphere(sourceCenter, source.HalfSize, target.Position, target.radius);
+
+            return CollisionHelper.BoxToSphere(target.Position, target.HalfSize, sourceCenter, source.radius);
         }
     }
 }
